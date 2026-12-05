@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/collect", "crates/cli", "crates/uefi"]
+# The UEFI application only builds for x86_64-unknown-uefi:
+#   cargo build --release -p hwpassport-uefi --target x86_64-unknown-uefi
+default-members = ["crates/core", "crates/collect", "crates/cli"]
+
+[workspace.package]
+version = "0.10.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+keywords = ["tpm", "smbios", "platform-certificate", "hardware", "uefi"]
+categories = ["command-line-utilities", "hardware-support"]
+
+[workspace.dependencies]
+hwpassport-core = { path = "crates/core" }
+hwpassport-collect = { path = "crates/collect" }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

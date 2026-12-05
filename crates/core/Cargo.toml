@@ -1,0 +1,20 @@
+[package]
+name = "hwpassport-core"
+description = "OS-independent (no_std) hardware information parser, normalizer and comparator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+sha2 = { version = "0.10", default-features = false, features = ["oid"] }
+rsa = { version = "0.9", default-features = false }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p521 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+sha1 = { version = "0.10", default-features = false, features = ["oid"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

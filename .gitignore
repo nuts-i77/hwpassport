@@ -1,0 +1,14 @@
+# Build output (CARGO_TARGET_DIR is normally outside the tree; see README)
+/target/
+
+# Real-machine data: serial numbers, UUIDs, MAC addresses, EK certificates.
+# Keep locally; do not publish.
+/samples/
+
+# Built binaries (rebuild with cargo; see README "ビルド")
+/dist/*.exe
+/dist/*.efi
+/dist/hwpassport-linux
+
+# Raw SMBIOS dumps (dump-smbios / UEFI output) contain serial numbers
+*.bin

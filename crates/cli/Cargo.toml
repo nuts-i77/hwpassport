@@ -1,0 +1,18 @@
+[package]
+name = "hwpassport"
+description = "Hardware Passport: verify that the same physical hardware is reported identically across OSes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "hwpassport"
+path = "src/main.rs"
+
+[dependencies]
+hwpassport-core = { workspace = true }
+hwpassport-collect = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
