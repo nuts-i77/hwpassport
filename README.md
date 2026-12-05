@@ -107,6 +107,8 @@ hwpassport verify-cert cert.der --ca-dir ca/    # verify any certificate chain
 hwpassport export-paccor report.json --paccor-os linux -o components.json --holder-cert-out ek.pem
 ```
 
+The step-by-step field procedure is in [dist/verification-procedure.md](dist/verification-procedure.md).
+
 ### Cross-OS verification
 
 Collect on the same machine from each environment and `diff` the reports.
@@ -199,7 +201,7 @@ crates/core     no_std parser, normalizer, comparator, PACCOR export, X.509
 crates/collect  Windows / Linux raw data acquisition
 crates/cli      the hwpassport command
 crates/uefi     the UEFI application
-dist/           field verification procedure (Japanese)
+dist/           field verification procedure (English / Japanese)
 docs/           development and verification notes (Japanese)
 tools/          helper scripts (PACCOR output comparison, USB preparation)
 ```

@@ -135,7 +135,7 @@ crates/core     no_std の解析・正規化・比較・PACCOR 出力・X.509
 crates/collect  Windows / Linux の生データ取得
 crates/cli      hwpassport コマンド
 crates/uefi     UEFI アプリ
-dist/           現場での検証手順（日本語）
+dist/           現場での検証手順（英語 / 日本語）
 docs/           開発・検証の記録（日本語）
 tools/          補助スクリプト（PACCOR 出力の比較、USB の準備）
 ```
