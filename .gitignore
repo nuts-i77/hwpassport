@@ -12,3 +12,7 @@
 
 # Raw SMBIOS dumps (dump-smbios / UEFI output) contain serial numbers
 *.bin
+
+# Secure Boot signing keys (tools/secureboot): never commit private keys
+*.key
+MOK.*
