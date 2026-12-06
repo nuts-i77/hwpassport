@@ -38,7 +38,7 @@ hwpassport は、[TCG Platform Certificate](https://trustedcomputinggroup.org/re
 
 ## インストール / ビルド
 
-配布用のビルド済みファイルはまだありません。最近の安定版 Rust でビルドしてください（1.100 で確認）。
+Windows・Linux・UEFI 用のビルド済みファイル（x86_64、コード署名なし）を、SHA-256 のチェックサムと一緒に [Releases](https://github.com/nuts-i77/hwpassport/releases) で配布しています。ソースからビルドする場合は、最近の安定版 Rust を使ってください（1.100 で確認）。
 
 ```sh
 cargo test

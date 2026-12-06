@@ -65,7 +65,9 @@ Known limitations:
 
 ## Install / build
 
-No prebuilt releases yet; build with a recent stable Rust (tested with 1.100).
+Prebuilt binaries for Windows, Linux and UEFI (x86_64, not code-signed) are on the
+[Releases](https://github.com/nuts-i77/hwpassport/releases) page, with SHA-256
+checksums. To build from source, use a recent stable Rust (tested with 1.100).
 
 ```sh
 cargo test
