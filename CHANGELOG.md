@@ -4,7 +4,9 @@ All notable changes are listed here. The project follows
 [Semantic Versioning](https://semver.org/); while the version is 0.x, minor
 versions may change the report format or command-line behaviour.
 
-## [0.11.0] — unreleased
+## [0.11.0] — 2026-12-06
+
+First public release.
 
 ### Added
 - PCI Vital Product Data on Linux (`/sys/bus/pci/devices/*/vpd`): attributes
@@ -21,7 +23,7 @@ versions may change the report format or command-line behaviour.
 - Field procedure: the usual Windows-vs-Linux verdict is `partially_verified`
   (Windows cannot read the PCI header type), not `consistent`.
 
-## [0.10.0] — unreleased (first public version)
+## [0.10.0] — not released separately (included in 0.11.0)
 
 ### Collection
 - Windows, Linux (static musl binary) and UEFI (`hwpassport.efi`) front-ends
@@ -68,5 +70,4 @@ Versions 0.1 – 0.9 were internal development builds. Their design decisions
 and real-hardware verification results are recorded (in Japanese) in
 [docs/development-notes.ja.md](docs/development-notes.ja.md).
 
-[0.11.0]: #0110--unreleased
-[0.10.0]: #0100--unreleased-first-public-version
+[0.11.0]: https://github.com/nuts-i77/hwpassport/releases/tag/v0.11.0
