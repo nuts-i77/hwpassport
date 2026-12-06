@@ -363,14 +363,35 @@ fn pcie_components(report: &Report, flavor: Flavor, out: &mut Vec<ComponentIdent
         } else {
             (String::new(), String::new())
         };
+        // VPD (MN / PN / SN): PACCOR reads it on Linux only and drops a device
+        // whose VPD it cannot parse.
+        let (mn, pn, sn) = if flavor == Flavor::Linux {
+            if c.attr("vpd_valid").and_then(|a| a.value.as_ref()) == Some(&Value::Bool(false)) {
+                w.push(format!("{}: malformed VPD; PACCOR (Linux) omits this device, so it is omitted here too", c.id));
+                continue;
+            }
+            if !matches!(state(c, "vpd_mn"), Some(State::Present | State::Absent)) {
+                once(
+                    w,
+                    "pcie: VPD not in the report (Windows / UEFI, Linux without root, or hwpassport < 0.11); PACCOR on Linux appends MN / PN / SN after the last ':' for devices with VPD",
+                );
+            }
+            let v = |n: &str| text(c, n).unwrap_or_default().to_string();
+            (v("vpd_mn"), v("vpd_pn"), v("vpd_sn"))
+        } else {
+            (String::new(), String::new(), String::new())
+        };
         let mut e = ComponentIdentifier::new(REGISTRY_PCIE, format!("00{class}"), c.id.clone());
-        // VPD (MN / PN / SN) is not collected: PACCOR reads it on Linux only.
-        e.manufacturer = format!("{}:{ssvid}:", pcie_id(text(c, "vendor_id")));
-        e.model = format!("{}:{ssid}:", pcie_id(text(c, "device_id")));
+        e.manufacturer = format!("{}:{ssvid}:{mn}", pcie_id(text(c, "vendor_id")));
+        e.model = format!("{}:{ssid}:{pn}", pcie_id(text(c, "device_id")));
         e.revision = text(c, "revision").map(|s| s.to_ascii_uppercase()).unwrap_or_default();
         match (state(c, "device_serial_number"), text(c, "device_serial_number")) {
-            (_, Some(dsn)) => e.serial = format!("{}:", paccor_dsn(dsn, flavor)),
-            (Some(State::Absent), _) => {}
+            (_, Some(dsn)) => e.serial = format!("{}:{sn}", paccor_dsn(dsn, flavor)),
+            (Some(State::Absent), _) => {
+                if !sn.is_empty() {
+                    e.serial = format!(":{sn}");
+                }
+            }
             _ => once(
                 w,
                 "pcie: Device Serial Number not in the report (needs root on Linux; not published by Windows 10, or hwpassport < 0.8). PACCOR adds SERIAL for devices with a DSN where its OS exposes it",
@@ -394,9 +415,6 @@ fn pcie_components(report: &Report, flavor: Flavor, out: &mut Vec<ComponentIdent
             ));
         }
         out.push(e);
-    }
-    if flavor == Flavor::Linux {
-        once(w, "pcie: VPD (MN/PN/SN) is not collected; PACCOR on Linux appends it after the last ':' when a device has VPD");
     }
 }
 
@@ -578,6 +596,46 @@ mod tests {
         let w = get(Flavor::Windows);
         assert_eq!((w.manufacturer.as_str(), w.model.as_str()), ("8086:1462:", "06B8:7C77:"));
         assert_eq!(w.class.value, "00060400");
+    }
+
+    #[test]
+    fn vpd_is_appended_for_linux_only() {
+        use crate::pci::{Bdf, PciRaw};
+        let mut d = alloc::vec![0x90u8, 0, 0];
+        for (k, v) in [(b"MN", &b"8086"[..]), (b"PN", b"X710-DA2"), (b"SN", b"TESTSN0001")] {
+            d.extend_from_slice(k);
+            d.push(v.len() as u8);
+            d.extend_from_slice(v);
+        }
+        let n = (d.len() - 3) as u16;
+        d[1..3].copy_from_slice(&n.to_le_bytes());
+        let raw = |vpd| PciRaw {
+            bdf: Bdf { bus: 1, device: 0, function: 0 },
+            vendor_id: 0x8086,
+            device_id: 0x1572,
+            subsystem_vendor_id: Some(0x8086),
+            subsystem_id: Some(0x0007),
+            revision: Some(1),
+            class_code: Some(0x020000),
+            header_type: Some(0),
+            dsn: Some(None),
+            vpd,
+            path: Some("00:01.0/00.0".into()),
+            source: "t".into(),
+        };
+        let mut r = report_from_table(&smbios::tests::sample_table());
+        r.components.push(crate::pci::extract(&raw(Some(Some(d.clone())))));
+        let get = |r: &Report, f| export(r, f).0.components.into_iter().find(|c| c.class.registry == REGISTRY_PCIE).unwrap();
+        let l = get(&r, Flavor::Linux);
+        assert_eq!((l.manufacturer.as_str(), l.model.as_str(), l.serial.as_str()), ("8086:8086:8086", "1572:0007:X710-DA2", ":TESTSN0001"));
+        let w = get(&r, Flavor::Windows);
+        assert_eq!((w.manufacturer.as_str(), w.model.as_str(), w.serial.as_str()), ("8086:8086:", "1572:0007:", ""));
+        // Malformed VPD: PACCOR (Linux) drops the device.
+        let mut bad = d.clone();
+        bad.truncate(bad.len() - 4);
+        let mut r2 = report_from_table(&smbios::tests::sample_table());
+        r2.components.push(crate::pci::extract(&raw(Some(Some(bad)))));
+        assert!(export(&r2, Flavor::Linux).0.components.iter().all(|c| c.class.registry != REGISTRY_PCIE));
     }
 
     #[test]

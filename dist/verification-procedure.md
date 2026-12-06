@@ -1,4 +1,4 @@
-# Cross-OS consistency verification procedure (hwpassport v0.10)
+# Cross-OS consistency verification procedure (hwpassport v0.11)
 
 [日本語版](検証手順.md)
 
@@ -163,8 +163,10 @@ Check whether a Platform Certificate can be bound to the TPM:
   certificate** (default `linux`). PACCOR itself changes some strings by OS
   (PCI bridge subsystem IDs, DSN byte order). Either format can be produced
   from a report taken on either OS.
-- Anything that may not match is printed as `warning:` (PCIe VPD not
-  collected, no DSN on Windows 10, a NIC MAC that could not be read, ...).
+- Anything that may not match is printed as `warning:` (PCIe VPD not in a
+  Windows / UEFI report, no DSN on Windows 10, a NIC MAC that could not be
+  read, ...). For `--paccor-os linux`, collect on Linux as root so that VPD is
+  included.
 - `--holder-cert-out` works only when there is an EK certificate (`pf-check`
   reports `ready`).
 

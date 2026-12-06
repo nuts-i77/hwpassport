@@ -15,13 +15,14 @@ hwpassport は、[TCG Platform Certificate](https://trustedcomputinggroup.org/re
 
 ## 状況
 
-バージョン 0.10。2台の実機（Intel PTT のミニPC、Infineon の dTPM・NVMe・SATA・Thunderbolt を備えたデスクトップ）で、Windows 10/11・Linux（SystemRescue）・UEFI の結果を突き合わせて確認しています。検証の詳しい記録は [docs/development-notes.ja.md](docs/development-notes.ja.md) にあります。
+バージョン 0.11。2台の実機（Intel PTT のミニPC、Infineon の dTPM・NVMe・SATA・Thunderbolt を備えたデスクトップ）で、Windows 10/11・Linux（SystemRescue）・UEFI の結果を突き合わせて確認しています。検証の詳しい記録は [docs/development-notes.ja.md](docs/development-notes.ja.md) にあります。
 
 | 取得対象 | Windows | Linux | UEFI |
 |---|---|---|---|
 | SMBIOS | `GetSystemFirmwareTable('RSMB')` | `/sys/firmware/dmi/tables` | SMBIOS3 / SMBIOS 構成テーブル |
 | CPUID | ✅ | ✅ | ✅ |
 | PCI（ID、クラス、DSN、ヘッダタイプ） | cfgmgr32 のプロパティ | sysfs と `config` | `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`（構成空間を直接） |
+| PCI の VPD（MN / PN / SN） | –（API が無い） | sysfs の `vpd` | –（読まない。下記参照） |
 | NVMe Identify | `IOCTL_STORAGE_QUERY_PROPERTY` | `NVME_IOCTL_ADMIN_CMD` | `EFI_NVM_EXPRESS_PASS_THRU_PROTOCOL` |
 | ATA IDENTIFY | プロトコル問い合わせ / ATA パススルー / CSMI（Intel RST の RAID） | `SG_IO` の ATA パススルー | `EFI_ATA_PASS_THRU_PROTOCOL` |
 | NIC の恒久 MAC | `GetIfTable2` | `ETHTOOL_GPERMADDR` | `EFI_SIMPLE_NETWORK_PROTOCOL`（UEFI ドライバのある NIC のみ） |
@@ -32,6 +33,7 @@ hwpassport は、[TCG Platform Certificate](https://trustedcomputinggroup.org/re
 - Windows からは PCI の構成空間を読めないため、ヘッダタイプは `unavailable` になります。また、Windows 10 は PCIe の Device Serial Number を公開しません（Windows 11 は公開します）。
 - Intel RST の RAID モードで隠された（リマップされた）NVMe SSD は収集しません。Linux からは見えず、OS 間で突き合わせられないためです。
 - UEFI では、ファームウェアのネットワークドライバが無い NIC（多くの Wi-Fi、USB アダプタ）の MAC は `unavailable` になります。
+- PCI の VPD（Vital Product Data）は Linux でだけ読みます。Windows には読む API が無く、UEFI 版では読みません。VPD の読み取りで固まるデバイスがあり、Linux のように避けるための一覧（quirk）が UEFI には無いためです。
 - EK 証明書チェーンの検証は RSASSA-PSS 署名に対応していません。
 
 ## インストール / ビルド
@@ -98,13 +100,13 @@ hwpassport export-paccor report.json --paccor-os linux -o components.json --hold
 
 `hwpassport.efi` を USB メモリにコピーし、ファームウェアの起動メニューやブートマネージャから起動します（例：GRUB のメニュー項目に `chainloader /EFI/hwpassport/hwpassport.efi`）。起動した USB に `\hwpassport\uefi-<日付>-<時刻>.json` と SMBIOS ダンプを書き出し、それ以外の場所には書き込みません。レポートは Windows・Linux 版と同じ形式です。
 
-- 署名していないので、収集の間はセキュアブートを無効にするか、その環境に合わせて署名してください（shim / MOK、または独自の鍵）。
+- 署名していないので、収集の間はセキュアブートを無効にするか、その環境に合わせて署名してください。自分の鍵で署名し、その鍵を MOK（Machine Owner Key）として登録して動かす手順を [docs/secure-boot-signing.ja.md](docs/secure-boot-signing.ja.md) に、スクリプトを `tools/secureboot/` に用意しています（実機では未検証）。
 - 読み取りの前に、UEFI シェルの `connect -r` と同じく全コントローラにドライバを接続します。高速起動の PC でもストレージのドライバを使えるようにするためです。
 - NIC の MAC アドレスには、ファームウェアのネットワークドライバが必要です。たとえば AMI Aptio では「PXE OpROM を起動」を有効にすると、オンボード LAN のドライバが読み込まれます。
 
 ### PACCOR 形式への出力
 
-`export-paccor` は、レポートを PACCOR の部品リスト（`paccor certgen --components-json`）に変換します。PACCOR 自身が Windows と Linux で異なる文字列を出す（PCI ブリッジのサブシステム ID、Device Serial Number のバイト順、VPD）ため、合わせる側を `--paccor-os linux|windows`（既定 `linux`）で選びます。完全に再現できない部分は警告として表示します。PACCOR 2.0r19 と突き合わせ、SMBIOS・PCIe・NVMe・SATA・PLATFORM の文字列が一致し、出力から作った証明書が `paccor validate` に合格することを確認しています。
+`export-paccor` は、レポートを PACCOR の部品リスト（`paccor certgen --components-json`）に変換します。PACCOR 自身が Windows と Linux で異なる文字列を出す（PCI ブリッジのサブシステム ID、Device Serial Number のバイト順、VPD）ため、合わせる側を `--paccor-os linux|windows`（既定 `linux`）で選びます。完全に再現できない部分は警告として表示します。`--paccor-os linux` では、Linux で読んだ VPD の MN / PN / SN を PACCOR と同じ規則（トリムしない、RV チェックサムの扱いも同じ）で付け足し、VPD が壊れているデバイスは PACCOR と同じく出力しません。PACCOR 2.0r19 と突き合わせ、SMBIOS・PCIe・NVMe・SATA・PLATFORM の文字列が一致し、出力から作った証明書が `paccor validate` に合格することを確認しています。
 
 ### EK 証明書のオフライン処理
 
@@ -137,7 +139,7 @@ crates/cli      hwpassport コマンド
 crates/uefi     UEFI アプリ
 dist/           現場での検証手順（英語 / 日本語）
 docs/           開発・検証の記録（日本語）
-tools/          補助スクリプト（PACCOR 出力の比較、USB の準備）
+tools/          補助スクリプト（PACCOR 出力の比較、USB の準備、セキュアブート用の署名）
 ```
 
 ## 貢献とセキュリティ

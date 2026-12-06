@@ -181,6 +181,10 @@ pub fn collect_pci() -> (Vec<Component>, SourceRecord, Vec<PciFn>) {
                 class_code: Some(class),
                 header_type: hdr,
                 dsn,
+                // VPD is not read in UEFI: unlike Linux (which keeps a quirk
+                // list), there is no protection against devices that hang
+                // the bus on VPD access.
+                vpd: None,
                 path: core_pci::format_path(root_bus, &hops),
                 source: format!("uefi:pci {:02x}:{:02x}.{:x}", a.bus, a.dev, a.fun),
             });

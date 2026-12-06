@@ -25,6 +25,7 @@ pub mod pci;
 pub mod smbios;
 pub mod storage;
 pub mod tpm;
+pub mod vpd;
 pub mod x509;
 
 /// Identifier of the report format produced by this crate.

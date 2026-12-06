@@ -36,8 +36,29 @@ mod os {
         u32::from_str_radix(s.trim_start_matches("0x"), 16).ok()
     }
 
+    /// `/sys/bus/pci/devices/*/vpd` (root only; the kernel applies its quirk
+    /// list of devices whose VPD must not be accessed). Some devices expose
+    /// the file but fail on read (e.g. a Realtek RTL8125: ENODEV); that is
+    /// recorded as unavailable, not as "no VPD". PACCOR itself aborts its
+    /// whole PCIe collection in that case.
+    fn read_vpd(dir: &str, name: &str, warnings: &mut Vec<String>) -> Option<Option<Vec<u8>>> {
+        let path = format!("{dir}/vpd");
+        if fs::metadata(&path).is_err() {
+            return Some(None);
+        }
+        match fs::read(&path) {
+            Ok(b) if b.is_empty() => Some(None),
+            Ok(b) => Some(Some(b)),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => None,
+            Err(e) => {
+                warnings.push(format!("{name}: VPD read failed ({e}); recorded as unavailable"));
+                None
+            }
+        }
+    }
+
     pub fn read() -> (Vec<PciRaw>, PciIndex, &'static str, Vec<String>, Option<String>) {
-        let method = "sysfs /sys/bus/pci/devices/*/{vendor,device,subsystem_*,class,revision}";
+        let method = "sysfs /sys/bus/pci/devices/*/{vendor,device,subsystem_*,class,revision,config,vpd}";
         let mut raws = Vec::new();
         let mut index = Vec::new();
         let mut warnings = Vec::new();
@@ -74,6 +95,7 @@ mod os {
                 class_code: hex_file(&dir, "class"),
                 header_type: cfg.0,
                 dsn: cfg.1,
+                vpd: read_vpd(&dir, &name, &mut warnings),
                 path: path.clone(),
                 source: format!("sysfs:{name}"),
             });
@@ -199,6 +221,8 @@ mod os {
                 // cfgmgr32 does not expose the raw configuration space.
                 header_type: None,
                 dsn: device_serial_number(devinst),
+                // No user-mode API for VPD on Windows (PACCOR does not read it either).
+                vpd: None,
                 path: None,
                 source: format!("pnp:{}", id.split('\\').take(2).collect::<Vec<_>>().join("\\")),
             });

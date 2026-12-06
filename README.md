@@ -35,7 +35,7 @@ match.
 
 ## Status
 
-Version 0.10. Verified on two real machines (an Intel PTT mini PC and a desktop
+Version 0.11. Verified on two real machines (an Intel PTT mini PC and a desktop
 with an Infineon discrete TPM, NVMe, SATA and Thunderbolt) across Windows 10/11,
 Linux (SystemRescue) and UEFI. See [docs/development-notes.ja.md](docs/development-notes.ja.md)
 (Japanese) for the full verification log.
@@ -45,6 +45,7 @@ Linux (SystemRescue) and UEFI. See [docs/development-notes.ja.md](docs/developme
 | SMBIOS | `GetSystemFirmwareTable('RSMB')` | `/sys/firmware/dmi/tables` | SMBIOS3 / SMBIOS configuration table |
 | CPUID | ✅ | ✅ | ✅ |
 | PCI (IDs, class, DSN, header type) | cfgmgr32 properties | sysfs + `config` | `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` (raw config space) |
+| PCI VPD (MN / PN / SN) | – (no API) | sysfs `vpd` | – (not read, see below) |
 | NVMe Identify | `IOCTL_STORAGE_QUERY_PROPERTY` | `NVME_IOCTL_ADMIN_CMD` | `EFI_NVM_EXPRESS_PASS_THRU_PROTOCOL` |
 | ATA IDENTIFY | protocol query / ATA pass-through / CSMI (Intel RST RAID) | `SG_IO` ATA pass-through | `EFI_ATA_PASS_THRU_PROTOCOL` |
 | NIC permanent MAC | `GetIfTable2` | `ETHTOOL_GPERMADDR` | `EFI_SIMPLE_NETWORK_PROTOCOL` (only NICs with a UEFI driver) |
@@ -59,6 +60,7 @@ Known limitations:
   cannot see them, so the value could never be cross-checked.
 - In UEFI, NICs without a firmware network driver (most Wi-Fi cards, USB
   adapters) report the MAC as `unavailable`.
+- PCI Vital Product Data (VPD) is read on Linux only. Windows has no API for it, and the UEFI build does not access it: some devices hang on VPD access and, unlike Linux, UEFI has no quirk list to avoid them.
 - RSASSA-PSS signatures are not supported in EK chain verification.
 
 ## Install / build
@@ -141,7 +143,10 @@ started from, and nothing anywhere else. The report is the same format as on
 Windows and Linux.
 
 - The binary is unsigned: Secure Boot must be disabled for the collection, or
-  the binary signed for your platform (shim / MOK or your own keys).
+  the binary signed for your platform. [docs/secure-boot-signing.md](docs/secure-boot-signing.md)
+  describes signing it with your own key enrolled as a Machine Owner Key
+  (shim / MokManager), with scripts in `tools/secureboot/` (not yet tested on
+  real hardware).
 - Before scanning, all controllers are connected (like the UEFI shell's
   `connect -r`) so that storage drivers are available even with fast boot.
 - NIC MAC addresses need a firmware network driver; on AMI Aptio, for example,
@@ -154,7 +159,9 @@ Windows and Linux.
 on Windows and Linux (PCI bridge subsystem IDs, Device Serial Number byte
 order, VPD), so choose the collector to match with `--paccor-os linux|windows`
 (default `linux`). Everything that cannot be reproduced exactly is printed as a
-warning. Verified against PACCOR 2.0r19: identical strings for SMBIOS, PCIe,
+warning. With `--paccor-os linux`, the VPD keywords MN / PN / SN read on Linux are
+appended exactly as PACCOR does (untrimmed, including its RV checksum rule),
+and a device with malformed VPD is omitted like PACCOR omits it. warning. Verified against PACCOR 2.0r19: identical strings for SMBIOS, PCIe,
 NVMe, SATA and PLATFORM, and `paccor validate` accepts certificates built from
 the export.
 
@@ -203,7 +210,7 @@ crates/cli      the hwpassport command
 crates/uefi     the UEFI application
 dist/           field verification procedure (English / Japanese)
 docs/           development and verification notes (Japanese)
-tools/          helper scripts (PACCOR output comparison, USB preparation)
+tools/          helper scripts (PACCOR output comparison, USB preparation, Secure Boot signing)
 ```
 
 ## Contributing and security

@@ -6,7 +6,7 @@ members = ["crates/core", "crates/collect", "crates/cli", "crates/uefi"]
 default-members = ["crates/core", "crates/collect", "crates/cli"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 keywords = ["tpm", "smbios", "platform-certificate", "hardware", "uefi"]

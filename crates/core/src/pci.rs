@@ -57,6 +57,9 @@ pub struct PciRaw {
     /// PCIe Device Serial Number capability: None = not readable here,
     /// Some(None) = capability absent, Some(Some(v)) = the 64-bit DSN.
     pub dsn: Option<Option<u64>>,
+    /// Raw VPD: None = not readable here (Windows, no root, read error),
+    /// Some(None) = the device has no VPD, Some(Some(bytes)) = VPD contents.
+    pub vpd: Option<Option<Vec<u8>>>,
     /// Topology path from the root bus (see [`location_key`]); `None` if the
     /// OS front-end could not determine it.
     pub path: Option<String>,
@@ -226,7 +229,41 @@ pub fn extract(raw: &PciRaw) -> Component {
             "extended configuration space not readable by this source",
         ),
     });
+    push_vpd(&mut c, raw, &src);
     c
+}
+
+/// VPD keywords MN / PN / SN (exact PACCOR strings, not trimmed) and whether
+/// PACCOR would accept the VPD at all (`vpd_valid`).
+fn push_vpd(c: &mut Component, raw: &PciRaw, src: &dyn Fn(&str) -> String) {
+    use Category::*;
+    const NAMES: [(&str, Category); 3] = [("vpd_mn", Product), ("vpd_pn", Product), ("vpd_sn", Identity)];
+    match &raw.vpd {
+        None => {
+            for (n, cat) in NAMES {
+                c.attributes.push(Attribute::unavailable(n, cat, src("vpd"), "VPD not readable by this source"));
+            }
+        }
+        Some(None) => {
+            for (n, cat) in NAMES {
+                c.attributes.push(Attribute::absent(n, cat, src("vpd"), "device has no VPD"));
+            }
+        }
+        Some(Some(bytes)) => {
+            let v = crate::vpd::parse(bytes);
+            for ((n, cat), val) in NAMES.into_iter().zip([&v.mn, &v.pn, &v.sn]) {
+                c.attributes.push(if val.is_empty() {
+                    Attribute::absent(n, cat, src("vpd"), "keyword not present (or cleared by a wrong RV checksum)")
+                } else {
+                    Attribute::present(n, cat, src("vpd"), Value::Text(val.clone()))
+                });
+            }
+            c.attributes.push(
+                Attribute::present("vpd_valid", Configuration, src("vpd"), Value::Bool(v.valid))
+                    .with_note("false: malformed VPD; PACCOR omits this device"),
+            );
+        }
+    }
 }
 
 /// Header type and Device Serial Number from a raw configuration space
@@ -308,6 +345,7 @@ mod tests {
             header_type: None,
             dsn: None,
             path: Some("00:1f.6".into()),
+            vpd: None,
             source: "sysfs:0000:00:1f.6".into(),
         };
         let mut win = lin.clone();
